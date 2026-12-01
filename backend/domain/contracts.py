@@ -43,3 +43,16 @@ class ReferenceEntry(Curve):
 class MarkEntry(BaseModel):
     tag: Code
     note: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)]
+
+
+GridWidth = Annotated[float, Field(gt=0.0, le=5.0, allow_inf_nan=False)]
+
+
+class AssessRequest(BaseModel):
+    grid_width_deg: GridWidth
+
+
+class CorrectionEntry(Curve):
+    direction: Direction
+    grid_width_deg: GridWidth
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=200)]

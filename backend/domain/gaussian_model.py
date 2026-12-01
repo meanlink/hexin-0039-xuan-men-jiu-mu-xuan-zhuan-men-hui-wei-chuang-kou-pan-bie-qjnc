@@ -4,17 +4,24 @@ from domain.curve_features import window
 from domain.return_traces import normalize
 
 
-def predict(refs, traces):
+def build_model(refs):
     design = [list(window(row["elapsed_ms"], row["angle_deg"]).values()) for row in refs]
     targets = [row["observed_class"] for row in refs]
-    model = GaussianNB(var_smoothing=1e-7).fit(design, targets)
-    measured = [
-        window(trace["elapsed_ms"], normalize(trace["direction"], trace["angle_deg"])) for trace in traces
-    ]
-    probabilities = model.predict_proba([list(features.values()) for features in measured])
+    return GaussianNB(var_smoothing=1e-7).fit(design, targets)
+
+
+def evaluate(model, direction, elapsed_ms, normalized_angles):
+    features = window(elapsed_ms, normalized_angles)
+    vector = model.predict_proba([list(features.values())])[0]
+    i = int(vector.argmax())
+    return {"direction": direction, "predicted_class": str(model.classes_[i]),
+            "confidence": float(vector[i]), **features}
+
+
+def predict(refs, traces):
+    model = build_model(refs)
     predictions = []
-    for trace, vector, features in zip(traces, probabilities, measured, strict=True):
-        i = int(vector.argmax())
-        predictions.append({"direction": trace["direction"], "predicted_class": str(model.classes_[i]),
-                            "confidence": float(vector[i]), **features})
+    for trace in traces:
+        angles = normalize(trace["direction"], trace["angle_deg"])
+        predictions.append(evaluate(model, trace["direction"], trace["elapsed_ms"], angles))
     return predictions

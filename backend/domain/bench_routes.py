@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends
 
 from core.access import allow
 from core.db import transaction
-from domain import assessments, bench, bench_reads, return_traces
-from domain.contracts import Code, MarkEntry, TraceEntry
+from domain import assessments, bench, bench_reads, corrections, return_traces
+from domain.contracts import AssessRequest, Code, CorrectionEntry, MarkEntry, TraceEntry
 
 router = APIRouter(tags=["Return trace witnessing"])
 
@@ -27,9 +27,15 @@ def trace(session_id: int, body: TraceEntry, user=Depends(allow("operator", "adm
 
 
 @router.post("/bench-sessions/{session_id}/assess", status_code=202)
-def score(session_id: int, user=Depends(allow("operator", "admin"))):
+def score(session_id: int, body: AssessRequest, user=Depends(allow("operator", "admin"))):
     with transaction() as conn:
-        return assessments.queue(conn, session_id, user["id"])
+        return assessments.queue(conn, session_id, body, user["id"])
+
+
+@router.post("/bench-sessions/{session_id}/corrections", status_code=201)
+def correct(session_id: int, body: CorrectionEntry, user=Depends(allow("operator", "admin"))):
+    with transaction() as conn:
+        return corrections.apply(conn, session_id, body, user["id"])
 
 
 @router.post("/bench-sessions/{session_id}/marks", status_code=201)
